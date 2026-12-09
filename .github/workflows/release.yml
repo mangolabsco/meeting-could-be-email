@@ -276,7 +276,7 @@ jobs:
   macos-arm64:
     name: macOS (Apple Silicon)
     needs: [prepare, validate, linux]
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
         with:
@@ -327,7 +327,7 @@ jobs:
   macos-intel:
     name: macOS (Intel)
     needs: [prepare, validate, macos-arm64]
-    runs-on: macos-13
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
         with:
@@ -344,13 +344,17 @@ jobs:
           node-version: 22
           cache: pnpm
 
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+      # The Intel build cross-compiles on the arm64 runner, so it needs the
+      # Intel target and its own cache key: otherwise the two macOS jobs on the
+      # same image would trade cache entries with each other.
+      - name: Install Rust toolchain (with Intel target)
+        run: rustup target add x86_64-apple-darwin
 
-      - name: Cache Rust build
+      - name: Cache Rust build (Intel)
         uses: Swatinem/rust-cache@v2.8.0
         with:
           shared-key: tauri-meeting-cost
+          key: intel
           cache-on-failure: true
 
       - name: Install frontend dependencies
