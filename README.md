@@ -64,4 +64,3 @@ Everything is stored locally in one JSON file, `data.json`, in the app's data di
 
 If the file exists but cannot be read, the app shows a banner with the reason, disables changes and never
 overwrites the file, so you can repair or restore it by hand.
-<!-- cache check -->
