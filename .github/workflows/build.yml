@@ -1,0 +1,174 @@
+name: Build desktop app
+
+on:
+  # Cheap smoke build of the current platform on pushes to main and on PRs.
+  push:
+    branches: [main]
+    tags: ["app-v*"]
+    paths-ignore: ["**.md", "openspec/**"]
+  pull_request:
+    paths-ignore: ["**.md", "openspec/**"]
+  # Full three-platform release build: run it from the Actions tab or push a tag
+  # like app-v0.1.0 (which creates a GitHub Release with the bundles attached).
+  workflow_dispatch:
+
+# Nothing here runs with permissions it does not need.
+permissions:
+  contents: write # attach the bundles to a Release when building on a tag
+
+concurrency:
+  # Cancels the superseded run on the same branch/tag, but never a tag build.
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build:
+    name: ${{ matrix.platform.label }}
+    # The whole job needs a tag (or a manual run): on a branch push only the
+    # macOS smoke build below runs.
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - label: macOS (Apple Silicon)
+            runner: macos-14
+          - label: macOS (Intel)
+            runner: macos-13
+          - label: Windows x64
+            runner: windows-latest
+          - label: Linux (AppImage / deb / rpm)
+            runner: ubuntu-22.04
+
+    runs-on: ${{ matrix.platform.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.26.0
+
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      # Cache the Rust build; the shared target dir makes the cache key simple.
+      - name: Cache Cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/bin
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+
+      - name: Install Linux system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg-dev libssl-dev build-essential curl wget file libxdo-dev
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build and bundle the app
+        uses: tauri-apps/tauri-action@v0
+        env:
+          # macOS signing is optional: with these secrets unset the bundle is
+          # still built and uploaded, just unsigned.
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          # Notarization, also optional.
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # Windows signing, also optional.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.WINDOWS_SIGNING_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.WINDOWS_SIGNING_KEY_PASSWORD }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          # The action fills in tagName, releaseName and body when the workflow
+          # runs on a tag (it reads the tag itself); on a workflow_dispatch run
+          # without a tag it just builds and uploads artifacts.
+          tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'build' }}
+          releaseName: ${{ startsWith(github.ref, 'refs/tags/') && 'App v__VERSION__' || 'Build' }}
+          releaseDraft: ${{ startsWith(github.ref, 'refs/tags/') }}
+          prerelease: false
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundles-${{ matrix.platform.runner }}
+          path: |
+            target/release/bundle/macos/*.app
+            target/release/bundle/dmg/*.dmg
+            target/release/bundle/nsis/*.exe
+            target/release/bundle/msi/*.msi
+            target/release/bundle/appimage/*.AppImage
+            target/release/bundle/deb/*.deb
+            target/release/bundle/rpm/*.rpm
+
+  smoke:
+    name: Smoke build (current platform)
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'pull_request' }}
+    runs-on: macOS-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.26.0
+
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/bin
+            target
+          key: cargo-smoke-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: cargo-smoke-${{ runner.os }}-
+
+      - name: Install Linux system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg-dev libssl-dev build-essential curl wget file libxdo-dev
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck and frontend tests
+        run: |
+          pnpm typecheck
+          pnpm test
+
+      - name: Rust tests and clippy
+        run: |
+          cargo test --workspace
+          cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Build (unsigned, current platform only)
+        run: pnpm tauri build
