@@ -43,6 +43,7 @@ jobs:
       version: ${{ steps.versions.outputs.new }}
       branch: ${{ steps.versions.outputs.branch }}
       tag: ${{ steps.versions.outputs.tag }}
+      macos_signing: ${{ steps.versions.outputs.macos_signing }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -55,6 +56,7 @@ jobs:
         env:
           VERSION: ${{ github.event.inputs.version }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPLE_CERTIFICATE_SET: ${{ secrets.APPLE_CERTIFICATE }}
         run: |
           set -euo pipefail
 
@@ -82,6 +84,15 @@ jobs:
           if git ls-remote --exit-code origin "refs/heads/$BRANCH" >/dev/null 2>&1; then
             echo "::error::branch $BRANCH already exists on the remote (previous attempt?). Delete it or pick a new version."
             exit 1
+          fi
+
+          # Signing is optional: the APPLE_CERTIFICATE secret must be set for the
+          # macOS stages to sign. If it is unset, they build unsigned bundles.
+          if [ -n "$APPLE_CERTIFICATE_SET" ]; then
+            echo "macos_signing=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "macos_signing=no" >> "$GITHUB_OUTPUT"
+            echo "::notice::APPLE_CERTIFICATE is not configured; macOS bundles will be unsigned"
           fi
 
       - name: Bump version in all three files and push the release branch
@@ -418,15 +429,16 @@ jobs:
 
       - name: Build and attach to the release
         uses: tauri-apps/tauri-action@v0
+        # Signing is only requested when APPLE_CERTIFICATE is configured;
+        # passing empty-string secrets makes tauri attempt to import a
+        # nonexistent certificate and fail the bundle.
         env:
-          # Optional macOS signing + notarization: leave these unset and the
-          # .app/.dmg are built unsigned.
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_CERTIFICATE: ${{ needs.prepare.outputs.macos_signing == 'yes' && secrets.APPLE_CERTIFICATE || '' }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ needs.prepare.outputs.macos_signing == 'yes' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
+          APPLE_SIGNING_IDENTITY: ${{ needs.prepare.outputs.macos_signing == 'yes' && secrets.APPLE_SIGNING_IDENTITY || '-' }}
+          APPLE_ID: ${{ needs.prepare.outputs.macos_signing == 'yes' && secrets.APPLE_ID || '' }}
+          APPLE_PASSWORD: ${{ needs.prepare.outputs.macos_signing == 'yes' && secrets.APPLE_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ needs.prepare.outputs.macos_signing == 'yes' && secrets.APPLE_TEAM_ID || '' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ needs.prepare.outputs.tag }}
