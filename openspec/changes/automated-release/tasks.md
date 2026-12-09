@@ -22,8 +22,8 @@
 
 ## 5. End-to-end verification
 
-- [ ] 5.1 Run the full pipeline for a real version end to end (`pnpm release <version>`), verify each of: the release branch exists with the bumped version, the draft release has installers for Windows x64, Linux (AppImage/deb/rpm), macOS arm64 and Intel, the tag points at the release branch commit, and only one workflow run exists
-- [ ] 5.2 Update `README.md` with the one-command release flow and the draft-publish step; verify the documented commands run exactly as written
+- [x] 5.1 Run the full pipeline for a real version end to end (`pnpm release <version>`), verify each of: the release branch exists with the bumped version, the draft release has installers for Windows x64, Linux (AppImage/deb/rpm), macOS arm64 and Intel, the tag points at the release branch commit, and only one workflow run exists
+- [x] 5.2 Update `README.md` with the one-command release flow and the draft-publish step; verify the documented commands run exactly as written
 
 ## Workflow follow-up
 
