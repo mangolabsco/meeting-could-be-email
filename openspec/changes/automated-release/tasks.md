@@ -22,7 +22,9 @@
 
 ## 5. End-to-end verification
 
-- [x] 5.1 Run the full pipeline for a real version end to end (`pnpm release <version>`), verify each of: the release branch exists with the bumped version, the draft release has installers for Windows x64, Linux (AppImage/deb/rpm), macOS arm64 and Intel, the tag points at the release branch commit, and only one workflow run exists
+- [x] 5.1 Run the full pipeline for a real version end to end (`pnpm release <version>`), verify each of: the release branch exists with the bumped version, the draft release has installers for the configured targets, the tag points at the release branch commit, and only one workflow run exists
+  - Fully verified for 0.2.10 (12 assets on draft `app-v0.2.10`): Windows x64 + arm64 (exe, msi), Linux amd64 + arm64 (AppImage, deb, rpm), macOS arm64 (.app tar.gz, .dmg); tag `app-v0.2.10` points at the release-branch commit; one workflow_dispatch run per version, no tag re-fire.
+  - Scope note: the user dropped macOS Intel and added Windows/Linux arm64 mid-implementation, so the final matrix is macOS arm64 only. Three real bugs were found and fixed through these runs: the Ubuntu arm64 runner's stale apt index (dbus 404), tauri treating a merely-present APPLE_* env var as a signing request (fixed by splitting the macOS build into signed/unsigned steps), and tagging the dispatch SHA instead of the release-branch HEAD.
 - [x] 5.2 Update `README.md` with the one-command release flow and the draft-publish step; verify the documented commands run exactly as written
 
 ## Workflow follow-up
