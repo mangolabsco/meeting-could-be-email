@@ -21,6 +21,21 @@ pnpm tauri dev      # opens the app with hot reload
 pnpm tauri build    # release build; on macOS the .app and .dmg land in target/release/bundle/
 ```
 
+## Release
+
+One command cuts a release: it creates a `release/v<version>` branch off `main` with the
+version bumped, runs the full test suite on it, builds Windows, Linux and macOS installers
+in sequence, attaches them to a **draft** GitHub Release named `<version>`, and tags
+`app-v<version>`.
+
+```sh
+pnpm release 0.2.2    # or: gh workflow run release.yml -f version=0.2.2 --ref main
+```
+
+Then open the run's draft release, check the installers, and click **Publish**.
+Re-running the same version fails fast (`branch/tag already exists`) — delete the old
+release, tag and `release/v<version>` branch first if you truly want to redo a version.
+
 ## Test
 
 ```sh
