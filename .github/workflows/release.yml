@@ -410,7 +410,10 @@ jobs:
       # default branch.
       - name: Push release tag
         run: |
-          git tag "${{ needs.prepare.outputs.tag }}" "$GITHUB_SHA"
+          # HEAD, not $GITHUB_SHA: on a workflow_dispatch run the SHA is main's
+          # tip, which does not contain the version-bump commit that only
+          # exists on the checked-out release branch.
+          git tag "${{ needs.prepare.outputs.tag }}" HEAD
           git push origin "${{ needs.prepare.outputs.tag }}"
 
       - name: Build and attach to the release
