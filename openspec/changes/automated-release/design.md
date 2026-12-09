@@ -2,7 +2,7 @@
 
 ## Context
 
-`release.yml` today is a four-job chain (windows → linux → macos-arm64 → macos-intel) triggered only by `app-v*` tag pushes, plus a `workflow_dispatch` trigger that does not work correctly by hand (`tagName` falls back to `github.ref_name`, which is the branch name on a manual run). Version `0.1.0` is written in three files: `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `package.json`. The build stages already attach bundles to a shared draft release via `tauri-apps/tauri-action`. See `proposal.md` for motivation.
+`release.yml` was a four-job chain (windows → linux → macos-arm64 → macos-intel) triggered only by `app-v*` tag pushes, plus a `workflow_dispatch` trigger that does not work correctly by hand (`tagName` falls back to `github.ref_name`, which is the branch name on a manual run). Version `0.1.0` is written in three files: `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `package.json`. The build stages already attach bundles to a shared draft release via `tauri-apps/tauri-action`. See `proposal.md` for motivation.
 
 ## Goals / Non-Goals
 
@@ -41,7 +41,7 @@ Each build job sets `ref: ${{ needs.prepare.outputs.branch }}` on `actions/check
 
 ### 5. Tag is created in the final stage, with a bot guard
 
-`macos-intel` (the last job) pushes tag `app-v<version>` pointing at the release branch's commit. `tauri-action` then attaches to that existing tag rather than guessing one. A second `release.yml` trigger from this tag push is prevented by adding `if: github.actor != 'github-actions[bot]'` to the top-level jobs — the tag push event's actor is `github-actions[bot]`, so the re-run is skipped while manual and user tag pushes still work.
+The final build job (`macos-arm64`; macOS ships arm64-only per user decision, with Windows and Linux adding arm64 alongside x64) pushes tag `app-v<version>` pointing at the release branch's commit. `tauri-action` then attaches to that existing tag rather than guessing one. A second `release.yml` trigger from this tag push is prevented by adding `if: github.actor != 'github-actions[bot]'` to the top-level jobs — the tag push event's actor is `github-actions[bot]`, so the re-run is skipped while manual and user tag pushes still work.
 
 Alternative considered: no tag at all, draft release named by version only. Rejected: the release would not point at exact buildable source, and `tauri-action` creates tags against the default branch, which would tag the wrong commit (main, not the release branch).
 

@@ -14,7 +14,7 @@
 ## 3. Build stages and tagging
 
 - [x] 3.1 Replace every `tagName` / `releaseName` use of `github.ref_name` in the four build jobs with values derived from the `version` input (`tagName: app-v<version>`, `releaseName: <version>`), and verify the draft release is created with the right name once the first full run reaches its first build job
-- [x] 3.2 In the final `macos-intel` job, push tag `app-v<version>` pointing at the release branch head before `tauri-action` runs, and add `if: github.actor != 'github-actions[bot]'` to each top-level job so the tag-push event does not re-trigger the workflow; verify by reading the run list after a release (exactly one workflow run per release, not two)
+- [x] 3.2 In the final `macos-arm64` job, push tag `app-v<version>` pointing at the release branch head before `tauri-action` runs, and add `if: github.actor != 'github-actions[bot]'` to each top-level job so the tag-push event does not re-trigger the workflow; verify by reading the run list after a release (exactly one workflow run per release, not two)
 
 ## 4. Local wrapper
 
