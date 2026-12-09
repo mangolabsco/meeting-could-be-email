@@ -169,8 +169,12 @@ jobs:
 
       - name: Install Linux system libraries
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
+          # The arm64 image's cached package index can pin a dbus version that
+          # has been dropped from ports.ubuntu.com (404 on fetch), so clear the
+          # stale lists and refresh before installing.
+          sudo rm -rf /var/lib/apt/lists/*
+          sudo apt-get update --fix-missing
+          sudo apt-get install -y --no-install-recommends \
             libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
             librsvg2-dev libssl-dev build-essential curl wget file libxdo-dev
 
@@ -315,8 +319,12 @@ jobs:
 
       - name: Install Linux system libraries
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
+          # The arm64 image's cached package index can pin a dbus version that
+          # has been dropped from ports.ubuntu.com (404 on fetch), so clear the
+          # stale lists and refresh before installing.
+          sudo rm -rf /var/lib/apt/lists/*
+          sudo apt-get update --fix-missing
+          sudo apt-get install -y --no-install-recommends \
             libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
             librsvg2-dev libssl-dev build-essential curl wget file libxdo-dev
 
@@ -365,8 +373,12 @@ jobs:
 
       - name: Install Linux system libraries
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
+          # The arm64 image's cached package index can pin a dbus version that
+          # has been dropped from ports.ubuntu.com (404 on fetch), so clear the
+          # stale lists and refresh before installing.
+          sudo rm -rf /var/lib/apt/lists/*
+          sudo apt-get update --fix-missing
+          sudo apt-get install -y --no-install-recommends \
             libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
             librsvg2-dev libssl-dev build-essential curl wget file libxdo-dev
 
