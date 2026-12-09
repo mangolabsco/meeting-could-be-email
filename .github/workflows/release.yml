@@ -1,34 +1,189 @@
 name: Release
 
-# Builds the desktop app for Windows, Linux and macOS and publishes a draft
-# GitHub Release with the bundles attached. Runs on app-v* tags or by hand from
-# the Actions tab.
+# One-command release: `gh workflow run release.yml -f version=0.2.0 --ref main`
+# (or `pnpm release 0.2.0`).
 #
-# Jobs run in sequence on purpose (Windows first, then Linux, macOS last): each
-# stage must pass before the next one starts, and the caches are shared through
-# Swatinem/rust-cache's shared-key, so the second and third stages reuse what
-# the earlier ones (and the smoke builds on main) left behind.
+# Pipeline: prepare (create release/v<version> branch off main with the version
+# bumped in all three files) -> validate (full test suite) -> windows -> linux
+# -> macos-arm64 -> macos-intel, each stage attaching its bundles to one draft
+# GitHub Release. The final stage pushes tag app-v<version> pointing at the
+# release branch, and the github.actor guard keeps that tag push from
+# re-triggering this workflow.
+#
+# The release is created as a draft and stays one until published by hand; the
+# bundles are unsigned unless the signing secrets are configured.
 
 on:
-  push:
-    tags: ["app-v*"]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, e.g. 0.2.0 (no leading v)"
+        required: true
+        type: string
 
 permissions:
-  contents: write # create the draft Release and upload the bundles to it
+  contents: write # create the draft Release, push the branch and the tag
 
 concurrency:
   # Never cancel a release build halfway: a half-published release is worse
   # than a queued one.
-  group: release-${{ github.ref }}
+  group: release-${{ github.event.inputs.version }}
   cancel-in-progress: false
 
 jobs:
+  prepare:
+    name: Prepare release branch
+    # A tag push made by the final stage's git push re-fires this workflow
+    # (app-v* push events). The re-fire's actor is github-actions[bot]; skip
+    # it so the pipeline runs exactly once per version. Real users and the
+    # workflow_dispatch event always pass.
+    if: github.event_name != 'push' || github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.versions.outputs.new }}
+      branch: ${{ steps.versions.outputs.branch }}
+      tag: ${{ steps.versions.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # push permission for the branch and tag comes from the default
+          # token; this is fine for a repo where releases are cut by hand
+          fetch-depth: 0
+
+      - name: Derive names and guard against re-release
+        id: versions
+        env:
+          VERSION: ${{ github.event.inputs.version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          # normalize: strip an optional leading v so both "0.2.0" and "v0.2.0" work
+          VERSION="${VERSION#v}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]]; then
+            echo "::error::version '$VERSION' is not a valid semver like 0.2.0"
+            exit 1
+          fi
+
+          BRANCH="release/v${VERSION}"
+          TAG="app-v${VERSION}"
+          echo "new=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::release $TAG already exists. Delete it (and the tag) or pick a new version."
+            exit 1
+          fi
+          if git ls-remote --exit-code origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::tag $TAG already exists on the remote."
+            exit 1
+          fi
+          if git ls-remote --exit-code origin "refs/heads/$BRANCH" >/dev/null 2>&1; then
+            echo "::error::branch $BRANCH already exists on the remote (previous attempt?). Delete it or pick a new version."
+            exit 1
+          fi
+
+      - name: Bump version in all three files and push the release branch
+        env:
+          NEW: ${{ steps.versions.outputs.new }}
+          BRANCH: ${{ steps.versions.outputs.branch }}
+        run: |
+          set -euo pipefail
+
+          CURRENT=$(python3 -c "import json; print(json.load(open('src-tauri/tauri.conf.json'))['version'])")
+          echo "Releasing $CURRENT -> $NEW on branch $BRANCH"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          for f in src-tauri/tauri.conf.json src-tauri/Cargo.toml package.json; do
+            python3 - "$f" "$CURRENT" "$NEW" <<'PY'
+          import json, re, sys
+          path, old, new = sys.argv[1], sys.argv[2], sys.argv[3]
+          s = open(path).read()
+          if path.endswith('.json'):
+              assert '"version": "%s"' % old in s, f"{path}: expected version {old}"
+              s = s.replace('"version": "%s"' % old, '"version": "%s"' % new, 1)
+          else:
+              s2 = re.sub(r'(?m)^(version\s*=\s*")%s(")' % re.escape(old), r'\g<1>%s\g<2>' % new, s, count=1)
+              assert s2 != s, f"{path}: version line not found"
+              s = s2
+          open(path, 'w').write(s)
+          PY
+          done
+          # Cargo.lock carries the workspace crates' own versions too; update
+          # them so the build on the branch is self-consistent.
+          python3 - "$CURRENT" "$NEW" <<'PY'
+          import re, sys
+          old, new = sys.argv[1], sys.argv[2]
+          s = open('Cargo.lock').read()
+          for name in ['meeting-could-be-email', 'meeting-core']:
+              s = re.sub(r'(?m)^name = "%s"\nversion = "%s"$' % (name, re.escape(old)),
+                         'name = "%s"\nversion = "%s"' % (name, new), s)
+          open('Cargo.lock', 'w').write(s)
+          PY
+          git diff --stat
+          git commit -am "chore: release $NEW"
+          git push origin "HEAD:$BRANCH"
+
+  validate:
+    name: Validate (full test suite)
+    needs: [prepare]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.branch }}
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.26.0
+
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2.8.0
+        with:
+          shared-key: tauri-meeting-cost
+          cache-on-failure: true
+
+      - name: Install Linux system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg-dev libssl-dev build-essential curl wget file libxdo-dev
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck and frontend tests
+        run: |
+          pnpm typecheck
+          pnpm test
+
+      - name: Rust tests and clippy
+        run: |
+          cargo test --workspace
+          cargo clippy --workspace --all-targets -- -D warnings
+
   windows:
     name: Windows x64
+    needs: [prepare, validate]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.branch }}
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -61,8 +216,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.WINDOWS_SIGNING_KEY_PASSWORD }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: ${{ github.ref_name }}
+          tagName: ${{ needs.prepare.outputs.tag }}
+          releaseName: ${{ needs.prepare.outputs.version }}
           releaseDraft: true
           prerelease: false
           # Only this runner's bundler output, so each stage attaches its own
@@ -71,10 +226,12 @@ jobs:
 
   linux:
     name: Linux (AppImage / deb / rpm)
-    needs: [windows]
+    needs: [prepare, validate, windows]
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.branch }}
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -111,17 +268,19 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: ${{ github.ref_name }}
+          tagName: ${{ needs.prepare.outputs.tag }}
+          releaseName: ${{ needs.prepare.outputs.version }}
           releaseDraft: true
           prerelease: false
 
   macos-arm64:
     name: macOS (Apple Silicon)
-    needs: [linux]
+    needs: [prepare, validate, linux]
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.branch }}
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -159,18 +318,20 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: ${{ github.ref_name }}
+          tagName: ${{ needs.prepare.outputs.tag }}
+          releaseName: ${{ needs.prepare.outputs.version }}
           releaseDraft: true
           prerelease: false
           args: --target aarch64-apple-darwin
 
   macos-intel:
     name: macOS (Intel)
-    needs: [macos-arm64]
+    needs: [prepare, validate, macos-arm64]
     runs-on: macos-13
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.branch }}
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -195,6 +356,13 @@ jobs:
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
+      # Tag the release-branch commit before building, so tauri-action attaches
+      # to an existing tag instead of creating one against the default branch.
+      - name: Push release tag
+        run: |
+          git tag "${{ needs.prepare.outputs.tag }}" "$GITHUB_SHA"
+          git push origin "${{ needs.prepare.outputs.tag }}"
+
       - name: Build and attach to the release
         uses: tauri-apps/tauri-action@v0
         env:
@@ -206,8 +374,8 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: ${{ github.ref_name }}
+          tagName: ${{ needs.prepare.outputs.tag }}
+          releaseName: ${{ needs.prepare.outputs.version }}
           releaseDraft: true
           prerelease: false
           args: --target x86_64-apple-darwin
