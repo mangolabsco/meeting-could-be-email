@@ -1,0 +1,184 @@
+{
+  "activeMeeting": {
+    "burnCentsPerHour": 36000,
+    "costCents": 2800,
+    "elapsedMs": 420000,
+    "endedAtMs": null,
+    "grades": [
+      {
+        "centsPerHour": 6000,
+        "gradeId": "00000000-0000-0000-0000-000000000001",
+        "headcount": 4,
+        "name": "Junior"
+      },
+      {
+        "centsPerHour": 12000,
+        "gradeId": "00000000-0000-0000-0000-000000000002",
+        "headcount": 1,
+        "name": "Senior"
+      },
+      {
+        "centsPerHour": 30000,
+        "gradeId": "00000000-0000-0000-0000-000000000003",
+        "headcount": 0,
+        "name": "Exec"
+      }
+    ],
+    "id": "00000000-0000-0000-0000-0000000000c1",
+    "name": "Planning (left running)",
+    "notes": "",
+    "startedAtMs": 1796432000000,
+    "status": "paused",
+    "timeline": [
+      {
+        "atMs": 1796432000000,
+        "kind": "started"
+      },
+      {
+        "atMs": 1796432000000,
+        "delta": 4,
+        "gradeId": "00000000-0000-0000-0000-000000000001",
+        "gradeName": "Junior",
+        "kind": "headcount"
+      },
+      {
+        "atMs": 1796432420000,
+        "delta": 1,
+        "gradeId": "00000000-0000-0000-0000-000000000002",
+        "gradeName": "Senior",
+        "kind": "headcount"
+      },
+      {
+        "atMs": 1796432420000,
+        "kind": "paused"
+      }
+    ]
+  },
+  "activeTotals": {
+    "burnCentsPerHour": 36000,
+    "costCents": 2800,
+    "elapsedMs": 420000,
+    "id": "00000000-0000-0000-0000-0000000000c1",
+    "status": "paused"
+  },
+  "finishedMeeting": {
+    "burnCentsPerHour": 54000,
+    "costCents": 52158,
+    "elapsedMs": 3000000,
+    "endedAtMs": 1796003000000,
+    "grades": [
+      {
+        "centsPerHour": 6000,
+        "gradeId": "00000000-0000-0000-0000-000000000001",
+        "headcount": 5,
+        "name": "Junior"
+      },
+      {
+        "centsPerHour": 12000,
+        "gradeId": "00000000-0000-0000-0000-000000000002",
+        "headcount": 2,
+        "name": "Senior"
+      },
+      {
+        "centsPerHour": 30000,
+        "gradeId": "00000000-0000-0000-0000-000000000003",
+        "headcount": 0,
+        "name": "Exec"
+      }
+    ],
+    "id": "00000000-0000-0000-0000-0000000000a1",
+    "name": "Weekly status sync",
+    "notes": "Nothing decided. Should have been an email.",
+    "startedAtMs": 1796000000000,
+    "status": "finished",
+    "timeline": [
+      {
+        "atMs": 1796000000000,
+        "kind": "started"
+      },
+      {
+        "atMs": 1796000000000,
+        "delta": 5,
+        "gradeId": "00000000-0000-0000-0000-000000000001",
+        "gradeName": "Junior",
+        "kind": "headcount"
+      },
+      {
+        "atMs": 1796000000000,
+        "delta": 2,
+        "gradeId": "00000000-0000-0000-0000-000000000002",
+        "gradeName": "Senior",
+        "kind": "headcount"
+      },
+      {
+        "atMs": 1796001241000,
+        "delta": 1,
+        "gradeId": "00000000-0000-0000-0000-000000000003",
+        "gradeName": "Exec",
+        "kind": "headcount"
+      },
+      {
+        "atMs": 1796002100000,
+        "delta": -1,
+        "gradeId": "00000000-0000-0000-0000-000000000003",
+        "gradeName": "Exec",
+        "kind": "headcount"
+      },
+      {
+        "atMs": 1796003000000,
+        "kind": "finished"
+      }
+    ]
+  },
+  "grades": [
+    {
+      "id": "00000000-0000-0000-0000-000000000001",
+      "name": "Junior",
+      "rateCents": 6000
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "name": "Senior",
+      "rateCents": 12000
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000003",
+      "name": "Exec",
+      "rateCents": 30000
+    }
+  ],
+  "homeSummary": {
+    "active": {
+      "costCents": 2800,
+      "elapsedMs": 420000,
+      "endedAtMs": null,
+      "id": "00000000-0000-0000-0000-0000000000c1",
+      "name": "Planning (left running)",
+      "startedAtMs": 1796432000000,
+      "status": "paused"
+    },
+    "finished": [
+      {
+        "costCents": 15000,
+        "elapsedMs": 1800000,
+        "endedAtMs": 1796261000000,
+        "id": "00000000-0000-0000-0000-0000000000b1",
+        "name": "Roadmap review",
+        "startedAtMs": 1796259200000,
+        "status": "finished"
+      },
+      {
+        "costCents": 52158,
+        "elapsedMs": 3000000,
+        "endedAtMs": 1796003000000,
+        "id": "00000000-0000-0000-0000-0000000000a1",
+        "name": "Weekly status sync",
+        "startedAtMs": 1796000000000,
+        "status": "finished"
+      }
+    ],
+    "totalCostCents": 67158,
+    "totalElapsedMs": 4800000
+  },
+  "now": 1796864000000
+}
