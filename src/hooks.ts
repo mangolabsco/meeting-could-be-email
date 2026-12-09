@@ -76,4 +76,3 @@ export function useLiveTotals(seed: Totals | null, running: boolean) {
 
   return { totals, set, pollError };
 }
-
