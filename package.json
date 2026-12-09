@@ -10,7 +10,7 @@
     "tauri": "tauri",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "release": "gh workflow run release.yml --ref main -f version=$npm_config_version && gh run view --web $(gh run list --workflow=release.yml -L 1 --json databaseId --jq '.[0].databaseId')"
+    "release": "node scripts/release.js"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
