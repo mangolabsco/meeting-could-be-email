@@ -429,13 +429,14 @@ jobs:
 
       - name: Build and attach to the release
         uses: tauri-apps/tauri-action@v0
-        # Signing is only requested when APPLE_CERTIFICATE is configured;
-        # passing empty-string secrets makes tauri attempt to import a
-        # nonexistent certificate and fail the bundle.
+        # Signing is only requested when APPLE_CERTIFICATE is configured.
+        # Every APPLE_* var must be EMPTY when unsigned: any non-empty value
+        # (even "-") makes tauri attempt to import the certificate, which
+        # fails when there is none.
         env:
           APPLE_CERTIFICATE: ${{ needs.prepare.outputs.macos_signing == 'yes' && secrets.APPLE_CERTIFICATE || '' }}
           APPLE_CERTIFICATE_PASSWORD: ${{ needs.prepare.outputs.macos_signing == 'yes' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
-          APPLE_SIGNING_IDENTITY: ${{ needs.prepare.outputs.macos_signing == 'yes' && secrets.APPLE_SIGNING_IDENTITY || '-' }}
+          APPLE_SIGNING_IDENTITY: ${{ needs.prepare.outputs.macos_signing == 'yes' && secrets.APPLE_SIGNING_IDENTITY || '' }}
           APPLE_ID: ${{ needs.prepare.outputs.macos_signing == 'yes' && secrets.APPLE_ID || '' }}
           APPLE_PASSWORD: ${{ needs.prepare.outputs.macos_signing == 'yes' && secrets.APPLE_PASSWORD || '' }}
           APPLE_TEAM_ID: ${{ needs.prepare.outputs.macos_signing == 'yes' && secrets.APPLE_TEAM_ID || '' }}
